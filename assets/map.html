@@ -9,7 +9,7 @@
     body {
       margin: 0;
       overflow: hidden;
-      background: #061a2c;
+      background: var(--water);
       user-select: none;
     }
     canvas {
@@ -28,8 +28,8 @@
       bottom: 42px;
       right: 4vw;
       border-radius: 26px;
-      background: #041723ec;
-      border: 1px solid #8beed237;
+      background: var(--panel);
+      border: 1px solid var(--line);
       display: flex;
       padding: 5px;
       align-items: center;
@@ -39,7 +39,7 @@
       border: 0;
       cursor: pointer;
       background: none;
-      color: #d7f2f6;
+      color: var(--ink);
       border-radius: 22px;
       width: 39px;
       height: 39px;
@@ -49,11 +49,11 @@
       justify-content: center;
     }
     button:hover {
-      background: #183542;
+      background: var(--block);
     }
     #go {
-      background: #60f3d6;
-      color: #052531;
+      background: var(--accent);
+      color: var(--paper);
       width: auto;
       font:
         600 13px "PingFang SC",
@@ -62,13 +62,14 @@
       gap: 7px;
     }
     #go:hover {
-      background: #a5ffeb;
+      filter: brightness(1.12);
+      background: var(--accent);
     }
     footer {
       position: fixed;
       bottom: 11px;
       right: 4vw;
-      color: #84a4bb;
+      color: var(--muted);
       font: 10px Arial;
     }
     a {
@@ -105,40 +106,207 @@
         "Microsoft Yahei",
         sans-serif;
       font-variant-numeric: tabular-nums;
-      color: #e5f1f4;
+      color: var(--ink);
       white-space: nowrap;
-      text-shadow: 0 1px 9px #051423;
+      text-shadow: 0 1px 9px var(--paper);
       padding-left: 2em;
-      border-left: 1px solid #a6dfec42;
+      border-left: 1px solid var(--line);
       pointer-events: none;
     }
     #explored span {
       display: block;
       font-size: 1em;
       letter-spacing: 0.16em;
-      color: #b0cbd5;
+      color: var(--muted);
       margin-bottom: 0.42em;
     }
     #explored b {
       font-size: 3.1em;
       font-weight: 700;
       letter-spacing: -0.035em;
-      color: #60f3d6;
+      color: var(--accent);
     }
     #explored small {
       font-size: 1.17em;
       margin-left: 0.4em;
-      color: #60f3d6;
+      color: var(--accent);
     }
     #explored.compact {
       padding-left: 0;
       border: 0;
+    }
+
+    #themes {
+      position: fixed;
+      right: 4vw;
+      top: 4.3vh;
+      padding: 4px 7px 4px 16px;
+      display: flex;
+      align-items: center;
+      border-radius: 32px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      box-shadow: 0 4px 16px #0001;
+    }
+    #themeLabel {
+      color: var(--ink);
+      font:
+        600 12px "PingFang SC",
+        sans-serif;
+      margin-right: 8px;
+      letter-spacing: 1px;
+    }
+    #themes button {
+      width: 32px;
+      height: 33px;
+    }
+    #themes button::after {
+      content: "";
+      display: block;
+      width: 19px;
+      height: 19px;
+      border-radius: 50%;
+      background: linear-gradient(
+        130deg,
+        var(--chip-bg) 40%,
+        var(--chip) 42%,
+        var(--chip) 61%,
+        var(--chip-bg) 63%
+      );
+      box-shadow: 0 0 0 1px #84959e88;
+    }
+    #themes button[aria-pressed="true"]::after {
+      outline: 1.5px solid var(--ink);
+      outline-offset: 3px;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    #themes.compact {
+      right: auto;
+      left: 5.5vw;
+      top: min(21vh, 147px);
+      padding-left: 12px;
+    }
+    #themes.compact button {
+      width: 31px;
+      height: 31px;
+    }
+    @media (max-height: 550px) {
+      #themes {
+        top: 2vh;
+        transform: scale(0.86);
+        transform-origin: right top;
+      }
+      #themes.compact {
+        transform-origin: left top;
+      }
+    }
+
+    #cityPicker {
+      position: fixed;
+      right: calc(4vw + 267px);
+      top: 4.3vh;
+      padding: 0 15px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 26px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      box-shadow: 0 4px 16px #0001;
+      height: 41px;
+      color: var(--accent);
+    }
+    #cityPicker[hidden] {
+      display: none;
+    }
+    #cityPicker svg {
+      pointer-events: none;
+      flex: none;
+    }
+    #cityPicker select {
+      font:
+        600 14px "Avenir Next",
+        "PingFang SC",
+        sans-serif;
+      color: var(--ink);
+      cursor: pointer;
+      appearance: none;
+      border: 0;
+      outline: none;
+      max-width: 16vw;
+      background: transparent;
+      padding: 0 19px 0 0;
+      height: 100%;
+      text-overflow: ellipsis;
+    }
+    #cityPicker option {
+      background: var(--paper);
+      color: var(--ink);
+    }
+    #cityPicker:focus-within {
+      outline: 2px solid var(--accent);
+    }
+    #cityPicker .arrow {
+      position: absolute;
+      right: 14px;
+      color: var(--ink);
+    }
+    #cityPicker.compact {
+      right: 5.5vw;
+      top: min(8vh, 64px);
+      height: 36px;
+      padding: 0 11px;
+      gap: 4px;
+    }
+    #cityPicker.compact select {
+      max-width: 27vw;
+      font-size: 13px;
+    }
+    #cityPicker.compact .arrow {
+      right: 9px;
+    }
+    @media (max-height: 550px) {
+      #cityPicker:not(.compact) {
+        top: 2vh;
+        right: calc(4vw + 230px);
+        height: 35px;
+      }
     }
   </style>
   <canvas id="view" aria-label="轨迹地图，拖动平移，滚轮或双指缩放"></canvas>
   <div id="explored" aria-label="探索里程，按已点亮的去重路段估算">
     <span>探索里程</span><b id="km">0.00</b><small>km</small>
   </div>
+  <div id="themes" role="group" aria-label="地图配色">
+    <span id="themeLabel"></span>
+  </div>
+  <label id="cityPicker" hidden>
+    <svg
+      width="16"
+      height="18"
+      viewBox="0 0 20 22"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+    >
+      <path d="M10 20Q2 12 2 8.8a8 8 0 1 1 16 0Q18 12 10 20Z" />
+      <circle cx="10" cy="8.8" r="2.8" />
+    </svg>
+    <select id="city" aria-label="切换城市"></select>
+    <svg
+      class="arrow"
+      width="12"
+      height="8"
+      viewBox="0 0 12 8"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+    >
+      <path d="M1 1L6 6L11 1" />
+    </svg>
+  </label>
   <nav>
     <button id="go"></button><button aria-label="放大" id="plus">+</button
     ><button aria-label="缩小" id="minus">−</button
@@ -164,15 +332,115 @@
     >
   </footer>
   <script>
-    const { BASE, roads, labels, title, subtitle, view, plain } = __PAYLOAD__;
+    const { cities, title, subtitle, plain } = __PAYLOAD__;
+    const multi = cities.length > 1;
+    let geo, labels, view, end, group;
     document.title = title;
     if (plain) document.querySelector("footer").hidden = true;
     const $ = (id) => document.getElementById(id),
       v = $("view"),
       out = v.getContext("2d", { alpha: false }),
       ground = document.createElement("canvas");
-    const white = "#effafc",
-      mint = "#60f3d6";
+    // A complete palette keeps labels and the distance counter readable on both
+    // light and dark maps. Theme changes only invalidate the painted background.
+    const palettes = {
+      mint: {
+        name: "薄荷夜色",
+        accent: "#60f3d6",
+        ink: "#effafc",
+        muted: "#a6c1d0",
+        paper: "#051423",
+        land: "#102537",
+        block: "#152b3d",
+        wood: "#103336",
+        water: "#061a2c",
+        coast: "#4299b0",
+        streets: ["#20394b", "#2a4354", "#324b5b"],
+      },
+      amber: {
+        name: "暮色琥珀",
+        accent: "#ffbb55",
+        ink: "#fff7e6",
+        muted: "#d8bfae",
+        paper: "#20151c",
+        land: "#39282b",
+        block: "#402e31",
+        wood: "#34372e",
+        water: "#201e2c",
+        coast: "#95777e",
+        streets: ["#553f3e", "#6b4e43", "#825e49"],
+      },
+      violet: {
+        name: "紫罗兰",
+        accent: "#d7a6ff",
+        ink: "#fff6ff",
+        muted: "#c7bedf",
+        paper: "#140f28",
+        land: "#25213e",
+        block: "#2a2546",
+        wood: "#1c3240",
+        water: "#14172f",
+        coast: "#746da9",
+        streets: ["#373355", "#494068", "#564c78"],
+      },
+      paper: {
+        name: "暖白纸笺",
+        accent: "#c04426",
+        ink: "#332d26",
+        muted: "#645947",
+        paper: "#fffbf2",
+        land: "#f1e9d8",
+        block: "#ede3ce",
+        wood: "#d3dec2",
+        water: "#c2d9dc",
+        coast: "#5d8c97",
+        streets: ["#ded2bf", "#d0bfa7", "#c5b397"],
+        light: true,
+      },
+      blue: {
+        name: "晴海蓝",
+        accent: "#125ed2",
+        ink: "#0b3156",
+        muted: "#42617b",
+        paper: "#f3faff",
+        land: "#e5eef5",
+        block: "#dfe9f1",
+        wood: "#c3e1d9",
+        water: "#a4d1eb",
+        coast: "#3685ac",
+        streets: ["#cfdfec", "#bbcfe0", "#a7bfd5"],
+        light: true,
+      },
+    };
+    let theme, white, accent;
+    function applyPalette(key) {
+      const chosen = Object.hasOwn(palettes, key) ? key : "mint";
+      theme = palettes[chosen];
+      white = theme.ink;
+      accent = theme.accent;
+      const vars = document.documentElement.style;
+      for (const name of ["ink", "paper", "accent", "muted", "water", "block"])
+        vars.setProperty("--" + name, theme[name]);
+      vars.setProperty("--panel", theme.paper + "f2");
+      vars.setProperty("--line", theme.muted + "52");
+      $("themeLabel").textContent = theme.name;
+      for (const btn of $("themes").querySelectorAll("button"))
+        btn.setAttribute("aria-pressed", String(btn.dataset.key === chosen));
+    }
+    for (const [key, palette] of Object.entries(palettes)) {
+      const btn = document.createElement("button");
+      btn.title = palette.name;
+      btn.dataset.key = key;
+      btn.setAttribute("aria-label", palette.name);
+      btn.style.setProperty("--chip", palette.accent);
+      btn.style.setProperty("--chip-bg", palette.land);
+      btn.onclick = () => {
+        applyPalette(key);
+        refresh();
+      };
+      $("themes").append(btn);
+    }
+    applyPalette(location.hash.slice(1));
     let W,
       H,
       D,
@@ -193,12 +461,6 @@
       h.moveTo(p[0], p[1]);
       for (let j = 2; j < p.length; j += 2) h.lineTo(p[j], p[j + 1]);
       return h;
-    }
-    const geo = {};
-    for (let [key, shapes] of Object.entries(BASE)) {
-      geo[key] = new Path2D();
-      for (let a of shapes) path(a, geo[key]);
-      delete BASE[key];
     }
     function world() {
       c.setTransform(D * s, 0, 0, D * s, D * cx, D * cy);
@@ -228,7 +490,7 @@
       c.font = bold + " " + size + "px " + family;
       if (halo) {
         c.lineJoin = "round";
-        c.strokeStyle = "#081927ca";
+        c.strokeStyle = theme.paper + "ce";
         c.lineWidth = 3.5;
         c.strokeText(t, x, y);
       }
@@ -257,14 +519,14 @@
     function base() {
       c = ground.getContext("2d");
       screen();
-      c.fillStyle = "#102537";
+      c.fillStyle = theme.land;
       c.fillRect(0, 0, W, H);
       world();
       for (let [k, col] of [
-        ["block", "#152b3d"],
-        ["wood", "#103336"],
-        ["water", "#061a2c"],
-        ["sea", "#061a2c"],
+        ["block", theme.block],
+        ["wood", theme.wood],
+        ["water", theme.water],
+        ["sea", theme.water],
       ]) {
         c.fillStyle = col;
         c.fill(geo[k]);
@@ -273,14 +535,17 @@
       for (let j = 0; j < 7; j++)
         stroke(
           geo["coast" + j],
-          "rgba(62,151,170," + (0.29 - 0.035 * j) + ")",
+          theme.coast +
+            Math.round((0.29 - 0.035 * j) * 255)
+              .toString(16)
+              .padStart(2, "0"),
           (q * (j === 0 ? 1 : 0.55)) / s,
         );
       for (let [k, col, width] of [
-        ["river", "#095065", 1.25],
-        ["low", "#20394b", 0.53],
-        ["med", "#2a4354", 0.79],
-        ["high", "#324b5b", 1.04],
+        ["river", theme.coast + "a0", 1.25],
+        ["low", theme.streets[0], 0.53],
+        ["med", theme.streets[1], 0.79],
+        ["high", theme.streets[2], 1.04],
       ])
         stroke(geo[k], col, (width * q) / s);
       screen();
@@ -289,9 +554,17 @@
       while (G > 245) G /= 2;
       for (let x = cx % G; x < W; x += G)
         for (let y = cy % G; y < H; y += G) {
-          line(x - 3, y, x + 3, y, "#9ecfe02a");
-          line(x, y - 3, x, y + 3, "#9ecfe02a");
+          line(x - 3, y, x + 3, y, theme.muted + "2a");
+          line(x, y - 3, x, y + 3, theme.muted + "2a");
         }
+      if (!small && W / H > 1.7) {
+        grad(0, 0, W, 0, [
+          [0, theme.paper + "f0"],
+          [0.17, theme.paper + "00"],
+          [0.83, theme.paper + "00"],
+          [1, theme.paper + "f0"],
+        ]);
+      }
       let boxes = [];
       let sz = small
         ? Math.min(1.1, Math.max(0.78, W / 475))
@@ -306,13 +579,14 @@
             sz,
           w = (t.length * size) / 2;
         if (
+          (x + w > W - (multi ? 500 : 310) && y < 105) ||
           x < w + 5 ||
           x > W - w - 5 ||
           y < 12 ||
           y > H - 12 ||
           (!small && x < W * 0.62 && y > H - 148 * u) ||
           (x + w > W * 0.74 && y > H - 158) ||
-          (small && (y < 142 * u || y > H - 174))
+          (small && (y < Math.min(H * 0.25, 206) || y > H - 174))
         )
           continue;
         if (
@@ -342,12 +616,12 @@
           y,
           size,
           f === 1
-            ? "#afc4d1"
+            ? theme.ink + "c0"
             : f === 2
-              ? "#5186a3"
+              ? theme.coast
               : f === 3
-                ? "#6fa79e"
-                : "#829eaf",
+                ? theme.muted
+                : theme.muted + "da",
           f === 1 ? 600 : 500,
           "center",
           undefined,
@@ -357,28 +631,42 @@
 
       if (small && H > W * 1.53) {
         grad(0, 0, 0, H, [
-          [0, "#05131fff"],
-          [0.19, "#05131fff"],
-          [0.36, "#05131f00"],
-          [0.64, "#05131f00"],
-          [0.77, "#05131fff"],
-          [1, "#05131fff"],
+          [0, theme.paper + "ff"],
+          [0.19, theme.paper + "ff"],
+          [0.36, theme.paper + "00"],
+          [0.64, theme.paper + "00"],
+          [0.77, theme.paper + "ff"],
+          [1, theme.paper + "ff"],
         ]);
       } else {
         let gg = c.createRadialGradient(0, H, 30 * u, 0, H, 485 * u);
-        gg.addColorStop(0, "#05111ff9");
-        gg.addColorStop(0.44, "#051423ce");
-        gg.addColorStop(1, "#05142300");
+        gg.addColorStop(0, theme.paper + "f9");
+        gg.addColorStop(0.44, theme.paper + "ce");
+        gg.addColorStop(1, theme.paper + "00");
         c.fillStyle = gg;
         c.fillRect(0, 0, W, H);
         grad(0, H, 0, H - 174 * u, [
-          [0, "#04121ff5"],
-          [0.48, "#04121fbb"],
-          [1, "#04121f00"],
+          [0, theme.paper + "f5"],
+          [0.48, theme.paper + "bb"],
+          [1, theme.paper + "00"],
         ]);
       }
     }
-    const end = roads.reduce((n, e) => Math.max(n, e[1]), 0),
+    function selectCity(index) {
+      const city = cities[index];
+      playing = false;
+      progress = 1;
+      labels = city.labels;
+      view = city.view;
+      document.title = city.name ? title + " · " + city.name : title;
+      geo = {};
+      for (const [key, shapes] of Object.entries(city.BASE)) {
+        const layer = new Path2D();
+        for (const points of shapes) path(points, layer);
+        geo[key] = layer;
+      }
+      const roads = city.roads;
+      end = roads.reduce((n, e) => Math.max(n, e[1]), 0);
       group = roads.map(([start, finish, p]) => {
         let lens = [0];
         for (let j = 2; j < p.length; j += 2)
@@ -387,11 +675,16 @@
           );
         return { start, finish, p, lens };
       });
+      size();
+      button();
+    }
     function size() {
       W = innerWidth;
       H = innerHeight;
       D = Math.min(devicePixelRatio, 3);
       small = W / H < 1.08;
+      $("themes").classList.toggle("compact", small);
+      $("cityPicker").classList.toggle("compact", small);
       u = small
         ? Math.min(W / 405, H / 730, 1.63)
         : Math.min(W / 1380, H / 870);
@@ -414,7 +707,7 @@
         : Math.min(16 * u, W / 76) + "px";
     }
     function layout() {
-      const top = small ? Math.min(H * 0.26, 155) : H * 0.064;
+      const top = small ? Math.min(H * 0.32, 205) : H * 0.064;
       const bottom = small
         ? Math.min(H * 0.32, 203)
         : Math.min(H * 0.3, Math.max(154 * u, 110));
@@ -434,12 +727,12 @@
       screen();
       let a = small ? Math.max(0.74, u * 0.83) : u;
       let x = W * 0.045,
-        y = small ? Math.min(H * 0.15, 95) : H - 80 * a;
-      if (small && H / W < 1.45) y = 59 * a;
+        y = small ? Math.min(H * 0.118, 95) : H - 80 * a;
+      if (small && H / W < 1.45) y = Math.min(59 * a, H * 0.105);
       c.save();
       c.translate(x, y);
       c.scale(a, a);
-      c.strokeStyle = mint;
+      c.strokeStyle = accent;
       c.lineWidth = 3;
       c.lineCap = "round";
       c.lineJoin = "round";
@@ -448,10 +741,12 @@
         [4, -24],
         [41, -44],
       ]) {
-        dot(xx, yy, 5, mint);
-        dot(xx, yy, 2, "#0b1f2e");
+        dot(xx, yy, 5, accent);
+        dot(xx, yy, 2, theme.paper);
       }
-      const maxTitle = small ? (W * 0.79) / a : Math.min(500, (W * 0.4) / a);
+      const maxTitle = small
+        ? (multi ? W * 0.51 : W * 0.79) / a
+        : Math.min(500, (W * 0.4) / a);
       function fitText(t, x, y, px, color, weight, limit) {
         c.font =
           weight + " " + px + 'px "Avenir Next","PingFang SC",sans-serif';
@@ -464,25 +759,36 @@
           weight,
         );
       }
-      fitText(subtitle, 60, -34, 17, mint, 650, maxTitle - 64);
+      const caption =
+        !multi && cities[0].name
+          ? cities[0].name + "   /   " + subtitle
+          : subtitle;
+      fitText(caption, 60, -34, 17, accent, 650, maxTitle - 64);
       fitText(title, -2, 18, small ? 37 : 48, white, 700, maxTitle);
       if (!small) {
         const titleWidth = Math.min(maxTitle, c.measureText(title).width);
         c.font = '650 17px "Avenir Next","PingFang SC",sans-serif';
         const subtitleWidth = Math.min(
           maxTitle,
-          60 + c.measureText(subtitle).width,
+          60 + c.measureText(caption).width,
         );
         $("explored").style.left =
           x + (Math.max(titleWidth, subtitleWidth) + 32) * a + "px";
       }
       c.restore();
       c.save();
-      c.translate(W - 0.049 * W, small ? H * 0.1 : 68 * a);
+      c.translate(
+        W - (multi && small ? 0.084 : 0.049) * W,
+        small
+          ? multi
+            ? Math.min((21 * H) / 100, 147) + 18
+            : H * 0.1
+          : Math.min(H * 0.36, H * 0.043 + 96 * a + 28),
+      );
       c.scale(a, a);
-      txt("N", 0, -23, 14, "#c9dee4", 600, "center");
+      txt("N", 0, -23, 14, theme.ink, 600, "center");
       for (let j of [-1, 1]) {
-        c.fillStyle = j === -1 ? "#c9dee4" : "#517084";
+        c.fillStyle = j === -1 ? theme.ink : theme.muted;
         c.fill(new Path2D("M0 -9L" + 9 * j + " 17L0 12Z"));
       }
       c.restore();
@@ -496,15 +802,15 @@
       let X = W * 0.954,
         Y = small ? H - 121 : H - 118;
       if (!small || H / W > 1.58) {
-        line(X - m * s, Y, X, Y, "#9fbcca", 1.4 * a);
+        line(X - m * s, Y, X, Y, theme.muted, 1.4 * a);
         for (let b of [X - m * s, X])
-          line(b, Y, b, Y - 6 * a, "#9fbcca", 1.4 * a);
+          line(b, Y, b, Y - 6 * a, theme.muted, 1.4 * a);
         txt(
           m >= 1000 ? m / 1000 + " km" : m + " m",
           X - (m * s) / 2,
           Y - 16 * a,
           13 * a,
-          "#adc8d6",
+          theme.muted,
           550,
           "center",
         );
@@ -550,30 +856,30 @@
         (small ? Math.max(0.63, u * 0.78) : Math.max(0.65, u)) * z ** 0.18;
       c.lineCap = "round";
       c.lineJoin = "round";
-      stroke(merged, "#001d2a9e", (6.7 * q) / s);
-      c.shadowColor = "#19ffcbaf";
+      stroke(merged, theme.paper + "bd", (6.7 * q) / s);
+      c.shadowColor = accent + (theme.light ? "50" : "ae");
       c.shadowBlur = 9 * D * q;
-      stroke(merged, "#41f4d3", (3.7 * q) / s);
+      stroke(merged, accent, (3.7 * q) / s);
       c.shadowBlur = 0;
       screen();
       for (let [a, b] of heads) {
         let x = cx + s * a,
           y = cy + s * b;
-        dot(x, y, 9 * q, "#87ffdb32");
-        dot(x, y, 4.1 * q, "#f1fff9");
+        dot(x, y, 9 * q, accent + "64");
+        dot(x, y, 4.1 * q, theme.light ? theme.ink : "#f1fff9");
       }
       if (z > 1 || dx || dy) {
         if (small)
           grad(0, 0, 0, 164 * u, [
-            [0, "#04131fff"],
-            [0.7, "#04131fd9"],
-            [1, "#04131f00"],
+            [0, theme.paper + "ff"],
+            [0.7, theme.paper + "d9"],
+            [1, theme.paper + "00"],
           ]);
         else {
           let gg = c.createRadialGradient(0, H, 110 * u, 0, H, 385 * u);
-          gg.addColorStop(0, "#051422ff");
-          gg.addColorStop(0.51, "#051422ee");
-          gg.addColorStop(1, "#05142200");
+          gg.addColorStop(0, theme.paper + "ff");
+          gg.addColorStop(0.51, theme.paper + "ee");
+          gg.addColorStop(1, theme.paper + "00");
           c.fillStyle = gg;
           c.fillRect(0, 0, W, H);
         }
@@ -638,7 +944,7 @@
       button();
     };
     onkeydown = (e) => {
-      if (e.code === "Space") {
+      if (e.code === "Space" && !e.target.closest("#themes, #cityPicker")) {
         e.preventDefault();
         toggle();
       }
@@ -671,7 +977,14 @@
     v.onpointerup = v.onpointercancel = (e) => pointers.delete(e.pointerId);
 
     onresize = size;
-    size();
-    button();
+    if (multi) {
+      $("cityPicker").hidden = false;
+      cities.forEach((city, index) =>
+        $("city").add(new Option(city.name, String(index))),
+      );
+      $("city").onchange = () => selectCity($("city").selectedIndex);
+      $("city").selectedIndex = 0;
+    }
+    selectCity(0);
   </script>
 </html>
