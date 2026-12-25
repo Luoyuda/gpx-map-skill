@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.env*
+*.gpx
+*.GPX
+!examples/demo.gpx
+*.html
+!assets/map.html
+*.json.gz
+*.pbf
+.lock
+outputs/
+library/
+tiles/
