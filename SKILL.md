@@ -1,6 +1,6 @@
 ---
 name: gpx-map
-description: 将一个或多个 GPX 文件、目录或本地历史轨迹库合并成一张可离线打开的单文件 HTML 足迹地图。适用于散步、跑步、徒步、骑行、旅行等轨迹的路段去重、交互缩放、逐段点亮和增量更新。支持按城市文件夹分组并在同一 HTML 内切换。Use for interactive GPX coverage maps.
+description: 将一个或多个 GPX 文件、目录或本地历史轨迹库合并成一张可离线打开的单文件 HTML 足迹地图。适用于散步、跑步、徒步、骑行、旅行等轨迹的路段去重、交互缩放、逐段点亮和增量更新。支持按城市文件夹分组并在同一 HTML 内切换。支持按需导出地图动画为 MP4。Use for interactive GPX coverage maps.
 ---
 
 # GPX 轨迹地图
@@ -39,6 +39,18 @@ uv run --python 3.11 "$SK/scripts/build.py" ./trips --by-city --library ./librar
 每个一级目录单独投影、去重、计算里程，嵌入同一 HTML。名称按文件夹原样展示，检查是否包含个人信息。跨城轨迹按所在目录归组。只有一个城市时，隐藏选择器。切换城市需要重置动画和视野，保留配色。切回原城市时确认里程一致。
 
 追加时沿用同一父目录结构和城市名。城市模式与普通模式的档案独立。首次从普通模式切换时，将旧 GPX 一起按城市归类。使用 `--library` 后可仅追加某一座城市，或只传 `--by-city --library <目录>` 从历史重建。
+
+## 按需导出 MP4
+
+默认只交付 HTML。仅当用户明确要求生成视频时才运行导出命令。只要求增加导出能力、更新地图或预览动效时，保留 HTML 的 MP4 按钮即可。不要预生成或上传视频。
+
+只对自己生成的可信 HTML 使用下列命令。视频由本地桌面 Chrome 使用 WebCodecs 编码，uv 按需加载 Playwright，需要时可通过 `CHROME_PATH` 指定浏览器。单城市省略 `--city`，多城市按实际名称指定，用户未指明且无法从上下文确定时再询问。
+
+```bash
+uv run --python 3.11 "$SK/scripts/export_mp4.py" ./outputs/map.html -o ./outputs/map.mp4
+```
+
+可选 `--portrait` 导出竖屏，`--theme` 可选 mint、amber、violet、paper、blue。默认横屏薄荷夜色。导出当前城市全图，13 秒点亮路线，片尾停留 2 秒，30 fps、H.264、无声。导出后检查时长、首尾画面及探索里程。
 
 ## 验收
 

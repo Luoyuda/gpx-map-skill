@@ -6,6 +6,21 @@
 
 上图为巴黎底图上的四条人工模拟轨迹，仅演示路线合并。底图来自 [OpenFreeMap](https://openfreemap.org/) · [© OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)。
 
+### 按需导出 MP4
+
+默认只生成 HTML，浏览地图和播放动画都不会生成视频。要保存视频，请在桌面 Chrome 或 Edge 中打开本地 HTML，选择城市和配色，点击 **MP4 → 选择画幅 → 开始导出 → 保存 MP4**。浏览器需要支持 WebCodecs 的 H.264 编码。如果云端预览限制编码或下载，请先下载 HTML 到本地。
+
+可选横屏 1920 × 1080 或竖屏 1080 × 1920。视频为 30 fps、15 秒、无声，使用当前城市完整视野和配色。前 13 秒逐段点亮，探索里程从零同步增长，最后停留 2 秒。按钮和选择器不会出现在视频里。编码在本机完成。
+
+如需从命令行明确导出视频，仅对自己生成的可信 HTML 运行以下命令。可选脚本会使用 Playwright 调用本机 Chrome，不影响常规地图生成。
+
+```bash
+uv run --python 3.11 scripts/export_mp4.py outputs/map.html -o outputs/map.mp4
+uv run --python 3.11 scripts/export_mp4.py outputs/cities.html --city 上海 --theme blue --portrait -o outputs/shanghai.mp4
+```
+
+多城市地图需要传入 `--city`。默认使用薄荷夜色和横屏。可通过环境变量 `CHROME_PATH` 指定浏览器程序路径。
+
 ### 在一张地图里切换城市
 
 按城市组织父目录。一级子文件夹名用作城市名称，里面可以继续按年份或活动分类。
