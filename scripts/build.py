@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import tempfile
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -111,35 +112,9 @@ def ingest(tracks, files):
     }
 
 
-def build(args, root):
-    files = set()
-    for src in args.sources:
-        if src.is_file() and src.suffix.lower() == ".gpx":
-            files.add(src.resolve())
-        elif src.is_dir():
-            found = {
-                p.resolve()
-                for p in src.rglob("*")
-                if p.is_file()
-                and p.suffix.lower() == ".gpx"
-                and not p.is_symlink()
-                and not p.name.startswith(".")
-            }
-            if not found:
-                raise ValueError(f"No GPX files in {src}")
-            files.update(found)
-        else:
-            raise ValueError(f"Expected GPX file or folder: {src}")
-    archive = root / "tracks-v1.json.gz"
-    tracks = (
-        json.loads(gzip.decompress(archive.read_bytes())) if archive.exists() else {}
-    )
-    stats = ingest(tracks, files)
-    if not tracks:
-        raise ValueError("No tracks. Specify a GPX file, folder or existing --library.")
+def map_data(args, root, name, tracks):
     projection = Projection(tracks)
     roads = samples(tracks, projection, args.gap, args.radius)
-    print(compact(stats), flush=True)
     if args.check:
         return
     cloud = np.concatenate(roads)
@@ -150,12 +125,75 @@ def build(args, root):
     ]
     net = centerlines(roads, args.radius)
     base, labels = background(view, root, projection, args.no_basemap)
+
+    return {"name": name, "BASE": base, "labels": labels, "roads": net, "view": view}
+
+
+def sources(paths, by_city):
+    groups = {}
+    for src in paths:
+        if src.is_file() and src.suffix.lower() == ".gpx" and not by_city:
+            groups.setdefault("", set()).add(src.resolve())
+            continue
+        if not src.is_dir():
+            raise ValueError(
+                f"Expected a parent folder of cities for --by-city, or GPX files without it: {src}"
+            )
+        found = False
+        for p in src.rglob("*"):
+            rel = p.relative_to(src)
+            if (
+                not p.is_file()
+                or p.suffix.lower() != ".gpx"
+                or p.is_symlink()
+                or any(a.startswith(".") for a in rel.parts)
+            ):
+                continue
+            if by_city and len(rel.parts) < 2:
+                raise ValueError(
+                    f"Place {p.name} in a city subfolder before running --by-city."
+                )
+            name = unicodedata.normalize("NFC", rel.parts[0]) if by_city else ""
+            groups.setdefault(name, set()).add(p.resolve())
+            found = True
+        if not found:
+            raise ValueError(f"No GPX files in {src}")
+    return groups
+
+
+def build(args, root):
+    incoming = sources(args.sources, args.by_city)
+    archive = root / ("cities-v1.json.gz" if args.by_city else "tracks-v1.json.gz")
+    if archive.exists():
+        saved = json.loads(gzip.decompress(archive.read_bytes()))
+        library = saved if args.by_city else {"": saved}
+    else:
+        library = {}
+    names = sorted(set(library) | set(incoming))
+    if not names:
+        raise ValueError(
+            "No tracks. Specify a GPX folder or existing library with matching mode."
+        )
+    reports = {}
+    cities = []
+    for name in names:
+        tracks = library.setdefault(name, {})
+        reports[name] = ingest(tracks, incoming.get(name, set()))
+        if not tracks:
+            raise ValueError(f"No usable tracks in {name}")
+        cities.append(map_data(args, root, name, tracks))
+    stats = {
+        k: sum(report[k] for report in reports.values())
+        for k in next(iter(reports.values()))
+    }
+    if args.by_city:
+        stats["cities"] = reports
+    print(compact(stats), flush=True)
+    if args.check:
+        return
     payload = compact(
         {
-            "BASE": base,
-            "labels": labels,
-            "roads": net,
-            "view": view,
+            "cities": cities,
             "title": args.title,
             "subtitle": args.subtitle,
             "plain": args.no_basemap,
@@ -173,7 +211,12 @@ def build(args, root):
     )
     atomic(args.output, page.encode("utf-8"))
     if args.library and stats["added"]:
-        atomic(archive, gzip.compress(compact(tracks).encode(), mtime=0))
+        atomic(
+            archive,
+            gzip.compress(
+                compact(library if args.by_city else library[""]).encode(), mtime=0
+            ),
+        )
     print(args.output.resolve())
 
 
@@ -191,6 +234,11 @@ def main():
         help="Store and reuse this collection locally (optional)",
     )
     p.add_argument("--output", "-o", type=Path, default=Path("outputs/map.html"))
+    p.add_argument(
+        "--by-city",
+        action="store_true",
+        help="Group GPX by immediate child folder. Use the same option for library rebuilds.",
+    )
     p.add_argument("--title", default="我的足迹")
     p.add_argument("--subtitle", default="G P X   /   M A P")
     p.add_argument(
