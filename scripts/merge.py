@@ -11,6 +11,17 @@ from scipy.spatial import cKDTree
 from skimage.morphology import skeletonize
 
 
+def _close_gaps(edges):
+    """Remove idle intervals without changing simultaneous branches or geometry."""
+    cursor = 0
+    skipped = 0
+    for edge in sorted(edges, key=lambda item: item[0]):
+        start, finish = edge[:2]
+        skipped += max(0, start - cursor)
+        edge[:2] = [start - skipped, finish - skipped]
+        cursor = max(cursor, finish)
+
+
 def centerlines(roads, radius=14):
     points = np.concatenate(roads)
     low, high = points.min(axis=0), points.max(axis=0)
@@ -54,15 +65,15 @@ def centerlines(roads, radius=14):
                 continue
             G.add_edge((x, y), (x + a, y + b), weight=cell * math.hypot(a, b))
 
-    def chains():
+    def chains(stops=frozenset()):
         seen = set()
-        for u in sorted(G, key=lambda n: G.degree(n) == 2):
+        for u in sorted(G, key=lambda n: G.degree(n) == 2 and n not in stops):
             for v in G[u]:
                 if (u, v) in seen:
                     continue
                 p = [u, v]
                 seen.update([(u, v), (v, u)])
-                while len(G[p[-1]]) == 2:
+                while len(G[p[-1]]) == 2 and p[-1] not in stops:
                     w = next(x for x in G[p[-1]] if x != p[-2])
                     if (p[-1], w) in seen:
                         break
@@ -87,6 +98,10 @@ def centerlines(roads, radius=14):
     parts = sorted(nx.connected_components(G), key=len, reverse=True)
     if not parts:
         raise ValueError("未提取出有效路线")
+    # A wave may begin in the middle of a degree-two chain. Cut at every
+    # entry point so each chain only rises to a single maximum and falls.
+    source = min(G, key=lambda n: n[1])
+    entries = {source}
     V = G.copy()
     connected = set(parts[0])
     for part in parts[1:]:
@@ -95,13 +110,12 @@ def centerlines(roads, radius=14):
         ds, js = cKDTree(left).query(right)
         k = ds.argmin()
         # Virtual links affect animation timing only. Emit only edges from G.
+        entries.update((left[js[k]], right[k]))
         V.add_edge(left[js[k]], right[k], weight=ds[k] * cell)
         connected.update(part)
-    dist = nx.single_source_dijkstra_path_length(
-        V, min(G, key=lambda n: n[1]), weight="weight"
-    )
+    dist = nx.single_source_dijkstra_path_length(V, source, weight="weight")
     out = []
-    for p in chains():
+    for p in chains(entries):
         a = np.array(p) * cell + origin
         if len(p) > 4:
             a[1:-1] = (
@@ -119,10 +133,11 @@ def centerlines(roads, radius=14):
             out.append(
                 [
                     round(dist[l]),
-                    round(dist[p[idx]]),
+                    max(round(dist[l]) + 1, round(dist[p[idx]])),
                     sh.get_coordinates(line).round().astype(int).ravel().tolist(),
                 ]
             )
     if not out:
         raise ValueError("没有可绘制的路段")
+    _close_gaps(out)
     return out
