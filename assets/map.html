@@ -96,8 +96,49 @@
         width: 36px;
       }
     }
+
+    #explored {
+      position: fixed;
+      font:
+        600 1em/1.1 "Avenir Next",
+        "PingFang SC",
+        "Microsoft Yahei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: #e5f1f4;
+      white-space: nowrap;
+      text-shadow: 0 1px 9px #051423;
+      padding-left: 2em;
+      border-left: 1px solid #a6dfec42;
+      pointer-events: none;
+    }
+    #explored span {
+      display: block;
+      font-size: 1em;
+      letter-spacing: 0.16em;
+      color: #b0cbd5;
+      margin-bottom: 0.42em;
+    }
+    #explored b {
+      font-size: 3.1em;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      color: #60f3d6;
+    }
+    #explored small {
+      font-size: 1.17em;
+      margin-left: 0.4em;
+      color: #60f3d6;
+    }
+    #explored.compact {
+      padding-left: 0;
+      border: 0;
+    }
   </style>
   <canvas id="view" aria-label="轨迹地图，拖动平移，滚轮或双指缩放"></canvas>
+  <div id="explored" aria-label="探索里程，按已点亮的去重路段估算">
+    <span>探索里程</span><b id="km">0.00</b><small>km</small>
+  </div>
   <nav>
     <button id="go"></button><button aria-label="放大" id="plus">+</button
     ><button aria-label="缩小" id="minus">−</button
@@ -269,8 +310,9 @@
           x > W - w - 5 ||
           y < 12 ||
           y > H - 12 ||
-          (!small && x < 320 * u && y > H - 180 * u) ||
-          (small && y < 142 * u)
+          (!small && x < W * 0.62 && y > H - 148 * u) ||
+          (x + w > W * 0.74 && y > H - 158) ||
+          (small && (y < 142 * u || y > H - 174))
         )
           continue;
         if (
@@ -319,7 +361,7 @@
           [0.19, "#05131fff"],
           [0.36, "#05131f00"],
           [0.64, "#05131f00"],
-          [0.78, "#05131fff"],
+          [0.77, "#05131fff"],
           [1, "#05131fff"],
         ]);
       } else {
@@ -329,8 +371,9 @@
         gg.addColorStop(1, "#05142300");
         c.fillStyle = gg;
         c.fillRect(0, 0, W, H);
-        grad(0, H, 0, H - 72 * u, [
-          [0, "#04121fd9"],
+        grad(0, H, 0, H - 174 * u, [
+          [0, "#04121ff5"],
+          [0.48, "#04121fbb"],
           [1, "#04121f00"],
         ]);
       }
@@ -358,12 +401,22 @@
       }
       z = 1;
       dx = dy = 0;
+      placeDistance();
       refresh();
+    }
+    function placeDistance() {
+      const el = $("explored");
+      el.classList.toggle("compact", small);
+      if (small) el.style.left = "5.5vw";
+      el.style.bottom = small ? (W <= 630 ? "107px" : "51px") : 41 * u + "px";
+      el.style.fontSize = small
+        ? Math.min(16, Math.max(11, W / 30)) + "px"
+        : Math.min(16 * u, W / 76) + "px";
     }
     function layout() {
       const top = small ? Math.min(H * 0.26, 155) : H * 0.064;
       const bottom = small
-        ? Math.min(H * 0.25, 145)
+        ? Math.min(H * 0.32, 203)
         : Math.min(H * 0.3, Math.max(154 * u, 110));
       let h = H - top - bottom;
       let [xmid, ymid, bw, bh] = view;
@@ -413,6 +466,16 @@
       }
       fitText(subtitle, 60, -34, 17, mint, 650, maxTitle - 64);
       fitText(title, -2, 18, small ? 37 : 48, white, 700, maxTitle);
+      if (!small) {
+        const titleWidth = Math.min(maxTitle, c.measureText(title).width);
+        c.font = '650 17px "Avenir Next","PingFang SC",sans-serif';
+        const subtitleWidth = Math.min(
+          maxTitle,
+          60 + c.measureText(subtitle).width,
+        );
+        $("explored").style.left =
+          x + (Math.max(titleWidth, subtitleWidth) + 32) * a + "px";
+      }
       c.restore();
       c.save();
       c.translate(W - 0.049 * W, small ? H * 0.1 : 68 * a);
@@ -456,14 +519,19 @@
       const time = progress * end,
         merged = new Path2D(),
         heads = [];
+      // Each edge is emitted once. Accumulate its visible length, never elapsed time
+      // or a virtual transition between disconnected components.
+      let litMeters = 0;
       for (let { p, lens, start, finish } of group) {
         if (time < start) continue;
         if (time >= finish) {
+          litMeters += lens.at(-1);
           path(p, merged);
           continue;
         }
         let d = (lens.at(-1) * (time - start)) / (finish - start),
           j = 1;
+        litMeters += d;
         merged.moveTo(p[0], p[1]);
         while (j < lens.length - 1 && lens[j] < d) {
           merged.lineTo(p[j * 2], p[j * 2 + 1]);
@@ -476,6 +544,8 @@
         merged.lineTo(x, y);
         heads.push([x, y]);
       }
+      const km = (litMeters / 1000).toFixed(2);
+      if ($("km").textContent !== km) $("km").textContent = km;
       let q =
         (small ? Math.max(0.63, u * 0.78) : Math.max(0.65, u)) * z ** 0.18;
       c.lineCap = "round";
@@ -518,7 +588,10 @@
         (playing ? "暂停" : progress >= 1 ? "点亮路线" : "继续");
     }
     function toggle() {
-      if (progress === 1) progress = 0;
+      if (progress === 1) {
+        progress = 0;
+        draw();
+      }
       playing = !playing;
       last = performance.now();
       button();
