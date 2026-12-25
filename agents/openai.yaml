@@ -1,0 +1,4 @@
+interface:
+  display_name: "轨迹地图 · GPX Map"
+  short_description: "将散步、跑步、徒步、骑行与旅行的 GPX 轨迹合并成可离线打开的互动地图"
+  default_prompt: "使用 $gpx-map 合并这些 GPX 轨迹，生成可缩放、可逐段点亮的单文件 HTML 地图。"
