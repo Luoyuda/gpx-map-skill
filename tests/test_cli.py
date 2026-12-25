@@ -70,6 +70,36 @@ class MapTest(unittest.TestCase):
         self.assertEqual(self.build(other)["total"], 5)
         self.assertNotEqual(first, self.output.read_bytes())
 
+    def test_cities(self):
+        parent = self.path / "places"
+        east = parent / "East" / "nested"
+        west = parent / "West"
+        east.mkdir(parents=True)
+        west.mkdir()
+        sample = (ROOT / "examples/demo.gpx").read_text()
+        (east / "a.gpx").write_text(sample)
+        far = '<gpx><trk><trkseg><trkpt lat="40" lon="-70"/><trkpt lat="40" lon="-70.002"/></trkseg></trk></gpx>'
+        (west / "b.gpx").write_text(far)
+        self.build(parent, fail=True)
+        result = self.build("--by-city", parent)
+        self.assertEqual(result["cities"]["East"]["added"], 4)
+        self.assertEqual(result["cities"]["West"]["added"], 1)
+        maps = self.payload()["cities"]
+        self.assertEqual([x["name"] for x in maps], ["East", "West"])
+        self.assertNotEqual(maps[0]["roads"], maps[1]["roads"])
+        self.assertEqual(self.build("--by-city", parent)["duplicates"], 5)
+        (east / "a.gpx").unlink()
+        (west / "c.gpx").write_text(far.replace("-70.002", "-70.003"))
+        report = self.build("--by-city", parent)
+        self.assertEqual(report["total"], 6)
+        self.assertEqual(report["added"], 1)
+        self.assertEqual(self.payload()["cities"][0], maps[0])
+        self.assertEqual(self.build("--by-city")["total"], 6)
+        (parent / "loose.gpx").write_text(far)
+        before = self.output.read_bytes()
+        self.build("--by-city", parent, fail=True)
+        self.assertEqual(before, self.output.read_bytes())
+
     def test_gaps_and_title(self):
         f = self.path / "trace.gpx"
         f.write_text(
@@ -81,8 +111,8 @@ class MapTest(unittest.TestCase):
         self.assertEqual(data["title"], title)
         self.assertNotIn("DO_NOT_COPY", self.output.read_text())
         self.assertNotIn(title, self.output.read_text())
-        self.assertGreaterEqual(len(data["roads"]), 2)
-        for _, _, line in data["roads"]:
+        self.assertGreaterEqual(len(data["cities"][0]["roads"]), 2)
+        for _, _, line in data["cities"][0]["roads"]:
             self.assertTrue(min(line[::2]) > 0 or max(line[::2]) < 0)
 
 
