@@ -274,6 +274,106 @@
         height: 35px;
       }
     }
+    #exportMP4 {
+      width: auto;
+      gap: 5px;
+      padding: 0 12px;
+      font:
+        600 13px "Avenir Next",
+        "PingFang SC",
+        sans-serif;
+      margin-left: 4px;
+      color: var(--accent);
+      border: 1px solid var(--line);
+    }
+    #videoDialog {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      color: var(--ink);
+      width: min(335px, 78vw);
+      padding: 25px;
+      font:
+        500 14px/1.6 "Avenir Next",
+        "PingFang SC",
+        sans-serif;
+      box-shadow: 0 16px 70px #0005;
+    }
+    #videoDialog::backdrop {
+      background: #06122385;
+      backdrop-filter: blur(5px);
+    }
+    #videoDialog h2 {
+      font-size: 22px;
+      margin: 0 0 3px;
+    }
+    #videoDialog p {
+      margin: 5px 0 16px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    #videoDialog #videoCity {
+      color: var(--accent);
+      font-weight: 650;
+    }
+    #aspect {
+      width: 100%;
+      padding: 10px 12px;
+      color: var(--ink);
+      background: var(--land, var(--block));
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      font: inherit;
+    }
+    #videoDialog .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 19px;
+    }
+    #videoDialog button,
+    #saveVideo {
+      padding: 0 18px;
+      height: 39px;
+      font:
+        600 14px/39px "PingFang SC",
+        sans-serif;
+      width: auto;
+      border-radius: 21px;
+    }
+    #videoDialog [hidden] {
+      display: none;
+    }
+    #startExport,
+    #saveVideo {
+      background: var(--accent);
+      color: var(--paper);
+      text-decoration: none;
+    }
+    #videoProgress {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--accent);
+    }
+    #videoDialog #videoStatus {
+      margin: 14px 0 4px;
+      font-size: 13px;
+    }
+    @media (max-width: 380px) {
+      nav {
+        gap: 0;
+      }
+      #exportMP4 {
+        padding: 0 7px;
+        margin: 0;
+      }
+      #go {
+        padding: 0 10px;
+      }
+      nav button {
+        width: 31px;
+      }
+    }
   </style>
   <canvas id="view" aria-label="轨迹地图，拖动平移，滚轮或双指缩放"></canvas>
   <div id="explored" aria-label="探索里程，按已点亮的去重路段估算">
@@ -323,7 +423,37 @@
         <circle cx="12" cy="12" r="3" />
       </svg>
     </button>
+    <button id="exportMP4" title="导出 MP4" aria-label="导出 MP4">
+      <svg
+        width="15"
+        height="16"
+        viewBox="0 0 20 20"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4" /></svg
+      >MP4
+    </button>
   </nav>
+  <dialog id="videoDialog" aria-labelledby="videoTitle">
+    <h2 id="videoTitle">导出 MP4</h2>
+    <p id="videoCity"></p>
+    <select id="aspect" aria-label="视频画幅">
+      <option value="landscape">横屏 16:9　1920 × 1080</option>
+      <option value="portrait">竖屏 9:16　1080 × 1920</option>
+    </select>
+    <p>15 秒 · 30 fps · 无声</p>
+    <p role="status" id="videoStatus"></p>
+    <progress id="videoProgress" max="1" hidden></progress>
+    <div class="actions">
+      <button id="videoCancel">关闭</button>
+      <button id="startExport">开始导出</button>
+      <a id="saveVideo" hidden>保存 MP4</a>
+    </div>
+  </dialog>
   <footer>
     <a href="https://openfreemap.org/">OpenFreeMap</a> ·
     <a href="https://openmaptiles.org/">© OpenMapTiles</a> ·
@@ -338,8 +468,8 @@
     document.title = title;
     if (plain) document.querySelector("footer").hidden = true;
     const $ = (id) => document.getElementById(id),
-      v = $("view"),
-      out = v.getContext("2d", { alpha: false }),
+      v = $("view");
+    let out = v.getContext("2d", { alpha: false }),
       ground = document.createElement("canvas");
     // A complete palette keeps labels and the distance counter readable on both
     // light and dark maps. Theme changes only invalidate the painted background.
@@ -707,9 +837,15 @@
         : Math.min(16 * u, W / 76) + "px";
     }
     function layout() {
-      const top = small ? Math.min(H * 0.32, 205) : H * 0.064;
+      const top = small
+        ? rendering
+          ? 295
+          : Math.min(H * 0.32, 205)
+        : H * 0.064;
       const bottom = small
-        ? Math.min(H * 0.32, 203)
+        ? rendering
+          ? 365
+          : Math.min(H * 0.32, 203)
         : Math.min(H * 0.3, Math.max(154 * u, 110));
       let h = H - top - bottom;
       let [xmid, ymid, bw, bh] = view;
@@ -722,12 +858,12 @@
       base();
       draw();
     }
-    function decorate() {
+    function decorate(km) {
       c.save();
       screen();
       let a = small ? Math.max(0.74, u * 0.83) : u;
       let x = W * 0.045,
-        y = small ? Math.min(H * 0.118, 95) : H - 80 * a;
+        y = small ? (rendering ? 178 : Math.min(H * 0.118, 95)) : H - 80 * a;
       if (small && H / W < 1.45) y = Math.min(59 * a, H * 0.105);
       c.save();
       c.translate(x, y);
@@ -745,7 +881,7 @@
         dot(xx, yy, 2, theme.paper);
       }
       const maxTitle = small
-        ? (multi ? W * 0.51 : W * 0.79) / a
+        ? (multi && !rendering ? W * 0.51 : W * 0.79) / a
         : Math.min(500, (W * 0.4) / a);
       function fitText(t, x, y, px, color, weight, limit) {
         c.font =
@@ -759,12 +895,14 @@
           weight,
         );
       }
+      const cityName = cities[Math.max(0, $("city").selectedIndex)].name;
       const caption =
-        !multi && cities[0].name
-          ? cities[0].name + "   /   " + subtitle
+        cityName && (!multi || rendering)
+          ? cityName + "   /   " + subtitle
           : subtitle;
       fitText(caption, 60, -34, 17, accent, 650, maxTitle - 64);
       fitText(title, -2, 18, small ? 37 : 48, white, 700, maxTitle);
+      let metricX;
       if (!small) {
         const titleWidth = Math.min(maxTitle, c.measureText(title).width);
         c.font = '650 17px "Avenir Next","PingFang SC",sans-serif';
@@ -772,10 +910,37 @@
           maxTitle,
           60 + c.measureText(caption).width,
         );
-        $("explored").style.left =
-          x + (Math.max(titleWidth, subtitleWidth) + 32) * a + "px";
+        metricX = x + (Math.max(titleWidth, subtitleWidth) + 32) * a;
+        if (!rendering) $("explored").style.left = metricX + "px";
       }
       c.restore();
+      if (rendering) {
+        const X = small ? W * 0.055 : metricX + 32 * a,
+          Y = small ? H - 185 : H - 72 * a;
+        if (!small)
+          line(
+            metricX,
+            Y - 56 * a,
+            metricX,
+            Y + 36 * a,
+            theme.muted + "66",
+            1.3 * a,
+          );
+        txt("探索里程", X, Y - 44 * a, 17 * a, theme.muted, 600);
+        txt(km, X, Y + 10 * a, 52 * a, accent, 700);
+        const after = X + c.measureText(km).width;
+        txt("km", after + 10 * a, Y + 18 * a, 21 * a, accent, 650);
+        if (!plain)
+          txt(
+            "OpenFreeMap   ·   © OpenMapTiles   ·   © OpenStreetMap contributors",
+            W * 0.954,
+            H - 28,
+            small ? 18 : 15,
+            theme.muted,
+            500,
+            "right",
+          );
+      }
       c.save();
       c.translate(
         W - (multi && small ? 0.084 : 0.049) * W,
@@ -800,7 +965,7 @@
           .filter((m) => m * s < 122 * a)
           .at(-1) || 5;
       let X = W * 0.954,
-        Y = small ? H - 121 : H - 118;
+        Y = rendering ? H - (small ? 165 : 76) : small ? H - 121 : H - 118;
       if (!small || H / W > 1.58) {
         line(X - m * s, Y, X, Y, theme.muted, 1.4 * a);
         for (let b of [X - m * s, X])
@@ -851,7 +1016,7 @@
         heads.push([x, y]);
       }
       const km = (litMeters / 1000).toFixed(2);
-      if ($("km").textContent !== km) $("km").textContent = km;
+      if (!rendering && $("km").textContent !== km) $("km").textContent = km;
       let q =
         (small ? Math.max(0.63, u * 0.78) : Math.max(0.65, u)) * z ** 0.18;
       c.lineCap = "round";
@@ -884,7 +1049,7 @@
           c.fillRect(0, 0, W, H);
         }
       }
-      decorate();
+      decorate(km);
     }
     function button() {
       $("go").innerHTML =
@@ -922,7 +1087,7 @@
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
-        refresh();
+        if (!rendering) refresh();
       });
     }
     function zoom(m, x = W / 2, y = H / 2) {
@@ -944,6 +1109,7 @@
       button();
     };
     onkeydown = (e) => {
+      if (videoDialog.open) return;
       if (e.code === "Space" && !e.target.closest("#themes, #cityPicker")) {
         e.preventDefault();
         toggle();
@@ -976,7 +1142,333 @@
     };
     v.onpointerup = v.onpointercancel = (e) => pointers.delete(e.pointerId);
 
-    onresize = size;
+    // Mux one short, fixed-rate AVC video track. All samples share one chunk.
+    // Baseline AVC in realtime mode has no reordered frames or composition offsets.
+    function makeMP4(samples, config, width, height, fps) {
+      const text = (s) => new TextEncoder().encode(s);
+      const u16 = (n) => Uint8Array.of(n >>> 8, n);
+      const u32 = (n) => Uint8Array.of(n >>> 24, n >>> 16, n >>> 8, n);
+      const zeros = (n) => new Uint8Array(n);
+      const box = (tag, ...fields) => {
+        const size = 8 + fields.reduce((n, a) => n + a.byteLength, 0);
+        const bytes = new Uint8Array(size);
+        bytes.set(u32(size));
+        bytes.set(text(tag), 4);
+        let pos = 8;
+        for (const f of fields) {
+          bytes.set(f, pos);
+          pos += f.byteLength;
+        }
+        return bytes;
+      };
+      const full = (tag, ...fields) => box(tag, u32(0), ...fields);
+      const ftyp = box(
+        "ftyp",
+        text("isom"),
+        u32(512),
+        text("isomiso2avc1mp41"),
+      );
+      const matrix = new Uint8Array([
+        ...u32(65536),
+        ...zeros(12),
+        ...u32(65536),
+        ...zeros(12),
+        ...u32(0x40000000),
+      ]);
+      const duration = u32(samples.length);
+      const mvhd = full(
+        "mvhd",
+        zeros(8),
+        u32(fps),
+        duration,
+        u32(65536),
+        u16(256),
+        zeros(10),
+        matrix,
+        zeros(24),
+        u32(2),
+      );
+      const tkhd = box(
+        "tkhd",
+        u32(7),
+        zeros(8),
+        u32(1),
+        zeros(4),
+        duration,
+        zeros(16),
+        matrix,
+        u32(width * 65536),
+        u32(height * 65536),
+      );
+      const mdhd = full(
+        "mdhd",
+        zeros(8),
+        u32(fps),
+        duration,
+        u16(0x55c4),
+        u16(0),
+      );
+      const hdlr = full(
+        "hdlr",
+        u32(0),
+        text("vide"),
+        zeros(12),
+        text("GPX Map\0"),
+      );
+      const avc1 = box(
+        "avc1",
+        zeros(6),
+        u16(1),
+        zeros(16),
+        u16(width),
+        u16(height),
+        u32(72 * 65536),
+        u32(72 * 65536),
+        u32(0),
+        u16(1),
+        zeros(32),
+        u16(24),
+        u16(65535),
+        box("avcC", config),
+      );
+      const keys = samples.flatMap((s, i) => (s.key ? [u32(i + 1)] : []));
+      const table = (offset) =>
+        box(
+          "stbl",
+          full("stsd", u32(1), avc1),
+          full("stts", u32(1), duration, u32(1)),
+          full("stss", u32(keys.length), ...keys),
+          full("stsc", u32(1), u32(1), duration, u32(1)),
+          full(
+            "stsz",
+            u32(0),
+            duration,
+            ...samples.map((s) => u32(s.bytes.length)),
+          ),
+          full("stco", u32(1), u32(offset)),
+        );
+      const vmhd = box("vmhd", u32(1), zeros(8));
+      const dinf = box("dinf", full("dref", u32(1), box("url ", u32(1))));
+      const movie = (offset) =>
+        box(
+          "moov",
+          mvhd,
+          box(
+            "trak",
+            tkhd,
+            box("mdia", mdhd, hdlr, box("minf", vmhd, dinf, table(offset))),
+          ),
+        );
+      const moov = movie(ftyp.length + movie(0).length + 8);
+      const data = samples.map((s) => s.bytes);
+      return new Blob(
+        [
+          ftyp,
+          moov,
+          u32(8 + data.reduce((n, b) => n + b.length, 0)),
+          text("mdat"),
+          ...data,
+        ],
+        { type: "video/mp4" },
+      );
+    }
+
+    const videoDialog = $("videoDialog");
+    const videoStatus = $("videoStatus");
+    const startExport = $("startExport");
+    const saveVideo = $("saveVideo");
+    let rendering = false,
+      cancelled = false,
+      downloadURL = null;
+    const unavailable =
+      "当前浏览器无法编码 H.264。请下载 HTML，用支持硬件或软件 H.264 编码的桌面 Chrome 或 Edge 打开。";
+    function resetVideo() {
+      if (downloadURL) URL.revokeObjectURL(downloadURL);
+      downloadURL = null;
+      saveVideo.removeAttribute("href");
+      saveVideo.hidden = true;
+      startExport.hidden = false;
+      $("videoProgress").hidden = true;
+      $("videoCancel").textContent = "关闭";
+      $("aspect").disabled = false;
+      videoStatus.textContent = "从 0 点亮当前城市全图，片尾停留 2 秒。";
+    }
+    $("exportMP4").onclick = () => {
+      if (playing) toggle();
+      resetVideo();
+      $("videoCity").textContent = [
+        cities[$("city").selectedIndex < 0 ? 0 : $("city").selectedIndex]
+          .name || title,
+        theme.name,
+      ].join(" · ");
+      videoDialog.showModal();
+    };
+    videoDialog.onclose = resetVideo;
+    videoDialog.oncancel = (e) => {
+      if (rendering) {
+        e.preventDefault();
+        cancelled = true;
+      }
+    };
+    $("videoCancel").onclick = () => {
+      if (rendering) {
+        cancelled = true;
+        return;
+      }
+      videoDialog.close();
+    };
+    startExport.onclick = async () => {
+      if (rendering) return;
+      rendering = true;
+      cancelled = false;
+      const portrait = $("aspect").value === "portrait";
+      const width = portrait ? 1080 : 1920,
+        height = portrait ? 1920 : 1080;
+      const fps = 30,
+        count = 15 * fps;
+      const city = cities[Math.max(0, $("city").selectedIndex)];
+      const old = {
+        W,
+        H,
+        D,
+        u,
+        small,
+        s,
+        z,
+        c,
+        cx,
+        cy,
+        dx,
+        dy,
+        progress,
+        out,
+        ground,
+      };
+      const bar = $("videoProgress");
+      startExport.hidden = true;
+      $("videoCancel").textContent = "取消导出";
+      $("aspect").disabled = true;
+      bar.value = 0;
+      bar.hidden = false;
+      videoStatus.textContent = "正在准备画面…";
+      let encoder, failure;
+      try {
+        const settings = {
+          codec: "avc1.420028",
+          width,
+          height,
+          framerate: fps,
+          bitrate: 8000000,
+          latencyMode: "realtime",
+          avc: { format: "avc" },
+        };
+        if (
+          !window.VideoEncoder ||
+          !window.VideoFrame ||
+          !(await VideoEncoder.isConfigSupported(settings)).supported
+        )
+          throw Error(unavailable);
+        await document.fonts.ready;
+        const samples = [];
+        let config;
+        encoder = new VideoEncoder({
+          error: (e) => {
+            failure = e;
+          },
+          output(chunk, metadata) {
+            const desc = metadata?.decoderConfig?.description;
+            if (desc) config = new Uint8Array(desc).slice();
+            const bytes = new Uint8Array(chunk.byteLength);
+            chunk.copyTo(bytes);
+            if (
+              chunk.timestamp !== Math.round((samples.length * 1000000) / fps)
+            )
+              failure = Error("编码器更改了帧顺序");
+            samples.push({ key: chunk.type === "key", bytes });
+          },
+        });
+        encoder.configure(settings);
+        // Use detached canvases. The displayed map stays at the user's zoom and position.
+        const frameCanvas = document.createElement("canvas");
+        ground = document.createElement("canvas");
+        out = frameCanvas.getContext("2d", { alpha: false });
+        W = frameCanvas.width = ground.width = width;
+        H = frameCanvas.height = ground.height = height;
+        D = 1;
+        small = portrait;
+        u = small ? 2.6 : Math.min(W / 1380, H / 870);
+        dx = dy = 0;
+        z = 1;
+        layout();
+        base();
+        for (let i = 0; i < count; i++) {
+          if (cancelled) return;
+          if (failure) throw failure;
+          progress = Math.min(1, i / (13 * fps));
+          if (i <= 13 * fps) draw();
+          const stamp = (n) => Math.round((n * 1000000) / fps);
+          const frame = new VideoFrame(frameCanvas, {
+            timestamp: stamp(i),
+            duration: stamp(i + 1) - stamp(i),
+          });
+          try {
+            encoder.encode(frame, { keyFrame: i % 60 === 0 });
+          } finally {
+            frame.close();
+          }
+          if (encoder.encodeQueueSize > 10) await encoder.flush();
+          if (i % 5 === 0) {
+            bar.value = (i + 1) / count;
+            videoStatus.textContent =
+              "正在导出 " + Math.floor(bar.value * 100) + "%";
+            await new Promise((resolve) => setTimeout(resolve, 0));
+          }
+        }
+        await encoder.flush();
+        if (cancelled) return;
+        if (failure) throw failure;
+        if (!config || samples.length !== count || !samples[0]?.key)
+          throw Error("编码结果不完整");
+        const blob = makeMP4(samples, config, width, height, fps);
+        downloadURL = URL.createObjectURL(blob);
+        saveVideo.href = downloadURL;
+        saveVideo.download =
+          [title, city.name, theme.name, portrait ? "竖屏" : "横屏"]
+            .filter(Boolean)
+            .join("-")
+            .replace(/[\\/:*?"<>|]/g, "-") + ".mp4";
+        saveVideo.hidden = false;
+        videoStatus.textContent =
+          "导出完成 · " + (blob.size / 1048576).toFixed(1) + " MB";
+      } catch (err) {
+        videoStatus.textContent =
+          err.message === unavailable
+            ? unavailable
+            : "视频编码失败，请在桌面 Chrome 中重试。";
+        console.warn("MP4 export:", err.message);
+      } finally {
+        if (encoder && encoder.state !== "closed") encoder.close();
+        ({ W, H, D, u, small, s, z, c, cx, cy, dx, dy, progress, out, ground } =
+          old);
+        rendering = false;
+        if (W !== innerWidth || H !== innerHeight) size();
+        else draw();
+        bar.hidden = true;
+        $("videoCancel").textContent = "关闭";
+        if (cancelled) videoDialog.close();
+        else if (!downloadURL) {
+          startExport.hidden = false;
+          $("aspect").disabled = false;
+        }
+      }
+    };
+    $("aspect").onchange = () => {
+      if (!rendering) resetVideo();
+    };
+
+    onresize = () => {
+      if (!rendering) size();
+    };
     if (multi) {
       $("cityPicker").hidden = false;
       cities.forEach((city, index) =>
