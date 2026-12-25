@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>GPX Map</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #061a2c;
+      user-select: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    nav {
+      position: fixed;
+      bottom: 42px;
+      right: 4vw;
+      border-radius: 26px;
+      background: #041723ec;
+      border: 1px solid #8beed237;
+      display: flex;
+      padding: 5px;
+      align-items: center;
+      gap: 2px;
+    }
+    button {
+      border: 0;
+      cursor: pointer;
+      background: none;
+      color: #d7f2f6;
+      border-radius: 22px;
+      width: 39px;
+      height: 39px;
+      font: 20px Arial;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button:hover {
+      background: #183542;
+    }
+    #go {
+      background: #60f3d6;
+      color: #052531;
+      width: auto;
+      font:
+        600 13px "PingFang SC",
+        sans-serif;
+      padding: 0 16px;
+      gap: 7px;
+    }
+    #go:hover {
+      background: #a5ffeb;
+    }
+    footer {
+      position: fixed;
+      bottom: 11px;
+      right: 4vw;
+      color: #84a4bb;
+      font: 10px Arial;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    @media (max-width: 630px) {
+      nav {
+        bottom: 37px;
+        right: 50%;
+        transform: translateX(50%);
+        white-space: nowrap;
+      }
+      footer {
+        font-size: 9px;
+        text-align: center;
+        width: 100%;
+        right: 0;
+      }
+      button {
+        height: 36px;
+        width: 36px;
+      }
+    }
+  </style>
+  <canvas id="view" aria-label="轨迹地图，拖动平移，滚轮或双指缩放"></canvas>
+  <nav>
+    <button id="go"></button><button aria-label="放大" id="plus">+</button
+    ><button aria-label="缩小" id="minus">−</button
+    ><button aria-label="全图" title="全图" id="home">
+      <svg
+        viewBox="0 0 24 24"
+        width="19"
+        height="19"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="1.65"
+      >
+        <path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
+  </nav>
+  <footer>
+    <a href="https://openfreemap.org/">OpenFreeMap</a> ·
+    <a href="https://openmaptiles.org/">© OpenMapTiles</a> ·
+    <a href="https://www.openstreetmap.org/copyright"
+      >© OpenStreetMap contributors</a
+    >
+  </footer>
+  <script>
+    const { BASE, roads, labels, title, subtitle, view, plain } = __PAYLOAD__;
+    document.title = title;
+    if (plain) document.querySelector("footer").hidden = true;
+    const $ = (id) => document.getElementById(id),
+      v = $("view"),
+      out = v.getContext("2d", { alpha: false }),
+      ground = document.createElement("canvas");
+    const white = "#effafc",
+      mint = "#60f3d6";
+    let W,
+      H,
+      D,
+      u,
+      small,
+      s,
+      z = 1,
+      c,
+      cx,
+      cy,
+      dx = 0,
+      dy = 0,
+      playing = false,
+      progress = 1,
+      last = 0,
+      queued = false;
+    function path(p, h = new Path2D()) {
+      h.moveTo(p[0], p[1]);
+      for (let j = 2; j < p.length; j += 2) h.lineTo(p[j], p[j + 1]);
+      return h;
+    }
+    const geo = {};
+    for (let [key, shapes] of Object.entries(BASE)) {
+      geo[key] = new Path2D();
+      for (let a of shapes) path(a, geo[key]);
+      delete BASE[key];
+    }
+    function world() {
+      c.setTransform(D * s, 0, 0, D * s, D * cx, D * cy);
+    }
+    function screen() {
+      c.setTransform(D, 0, 0, D, 0, 0);
+    }
+    function stroke(p, color, width) {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.stroke(p);
+    }
+    function txt(
+      t,
+      x,
+      y,
+      size,
+      col = white,
+      bold = 500,
+      align = "left",
+      family = '"Avenir Next","PingFang SC","Microsoft YaHei",sans-serif',
+      halo = false,
+    ) {
+      c.fillStyle = col;
+      c.textAlign = align;
+      c.textBaseline = "middle";
+      c.font = bold + " " + size + "px " + family;
+      if (halo) {
+        c.lineJoin = "round";
+        c.strokeStyle = "#081927ca";
+        c.lineWidth = 3.5;
+        c.strokeText(t, x, y);
+      }
+      c.fillText(t, x, y);
+    }
+    function dot(x, y, r, col) {
+      c.beginPath();
+      c.arc(x, y, r, 0, Math.PI * 2);
+      c.fillStyle = col;
+      c.fill();
+    }
+    function line(x, y, x2, y2, col, w = 1) {
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x2, y2);
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.stroke();
+    }
+    function grad(x, y, a, b, stops) {
+      let g = c.createLinearGradient(x, y, a, b);
+      for (let [i, col] of stops) g.addColorStop(i, col);
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+    }
+    function base() {
+      c = ground.getContext("2d");
+      screen();
+      c.fillStyle = "#102537";
+      c.fillRect(0, 0, W, H);
+      world();
+      for (let [k, col] of [
+        ["block", "#152b3d"],
+        ["wood", "#103336"],
+        ["water", "#061a2c"],
+        ["sea", "#061a2c"],
+      ]) {
+        c.fillStyle = col;
+        c.fill(geo[k]);
+      }
+      let q = Math.max(0.65, Math.min(2.4, Math.pow(s / 0.06, 0.43)));
+      for (let j = 0; j < 7; j++)
+        stroke(
+          geo["coast" + j],
+          "rgba(62,151,170," + (0.29 - 0.035 * j) + ")",
+          (q * (j === 0 ? 1 : 0.55)) / s,
+        );
+      for (let [k, col, width] of [
+        ["river", "#095065", 1.25],
+        ["low", "#20394b", 0.53],
+        ["med", "#2a4354", 0.79],
+        ["high", "#324b5b", 1.04],
+      ])
+        stroke(geo[k], col, (width * q) / s);
+      screen();
+      let G = 2000 * s;
+      while (G < 65) G *= 2;
+      while (G > 245) G /= 2;
+      for (let x = cx % G; x < W; x += G)
+        for (let y = cy % G; y < H; y += G) {
+          line(x - 3, y, x + 3, y, "#9ecfe02a");
+          line(x, y - 3, x, y + 3, "#9ecfe02a");
+        }
+      let boxes = [];
+      let sz = small
+        ? Math.min(1.1, Math.max(0.78, W / 475))
+        : Math.max(0.72, u);
+      for (let [i, [a, b, t, f]] of labels.entries()) {
+        if (i >= 45 && z < 1.3) continue;
+        if (small && i > 16 && z < 1.35) continue;
+        let x = cx + a * s,
+          y = cy + b * s,
+          size =
+            (f === 1 ? 19 : f === 2 ? 16 : f === 3 ? 12 : i < 17 ? 14 : 12) *
+            sz,
+          w = (t.length * size) / 2;
+        if (
+          x < w + 5 ||
+          x > W - w - 5 ||
+          y < 12 ||
+          y > H - 12 ||
+          (!small && x < 320 * u && y > H - 180 * u) ||
+          (small && y < 142 * u)
+        )
+          continue;
+        if (
+          boxes.some(
+            ([X, Y, B]) =>
+              Math.abs(X - x) < w + B + 12 && Math.abs(Y - y) < size + 10,
+          )
+        )
+          continue;
+        {
+          let cover = false;
+          outer: for (let r of group)
+            for (let j = 0; j < r.p.length; j += 2)
+              if (
+                Math.abs(cx + s * r.p[j] - x) < w + 3 &&
+                Math.abs(cy + s * r.p[j + 1] - y) < size * 0.57 + 3
+              ) {
+                cover = true;
+                break outer;
+              }
+          if (cover) continue;
+        }
+        boxes.push([x, y, w]);
+        txt(
+          t,
+          x,
+          y,
+          size,
+          f === 1
+            ? "#afc4d1"
+            : f === 2
+              ? "#5186a3"
+              : f === 3
+                ? "#6fa79e"
+                : "#829eaf",
+          f === 1 ? 600 : 500,
+          "center",
+          undefined,
+          true,
+        );
+      }
+
+      if (small && H > W * 1.53) {
+        grad(0, 0, 0, H, [
+          [0, "#05131fff"],
+          [0.19, "#05131fff"],
+          [0.36, "#05131f00"],
+          [0.64, "#05131f00"],
+          [0.78, "#05131fff"],
+          [1, "#05131fff"],
+        ]);
+      } else {
+        let gg = c.createRadialGradient(0, H, 30 * u, 0, H, 485 * u);
+        gg.addColorStop(0, "#05111ff9");
+        gg.addColorStop(0.44, "#051423ce");
+        gg.addColorStop(1, "#05142300");
+        c.fillStyle = gg;
+        c.fillRect(0, 0, W, H);
+        grad(0, H, 0, H - 72 * u, [
+          [0, "#04121fd9"],
+          [1, "#04121f00"],
+        ]);
+      }
+    }
+    const end = roads.reduce((n, e) => Math.max(n, e[1]), 0),
+      group = roads.map(([start, finish, p]) => {
+        let lens = [0];
+        for (let j = 2; j < p.length; j += 2)
+          lens.push(
+            lens.at(-1) + Math.hypot(p[j] - p[j - 2], p[j + 1] - p[j - 1]),
+          );
+        return { start, finish, p, lens };
+      });
+    function size() {
+      W = innerWidth;
+      H = innerHeight;
+      D = Math.min(devicePixelRatio, 3);
+      small = W / H < 1.08;
+      u = small
+        ? Math.min(W / 405, H / 730, 1.63)
+        : Math.min(W / 1380, H / 870);
+      for (let e of [ground, v]) {
+        e.width = W * D;
+        e.height = H * D;
+      }
+      z = 1;
+      dx = dy = 0;
+      refresh();
+    }
+    function layout() {
+      const top = small ? Math.min(H * 0.26, 155) : H * 0.064;
+      const bottom = small
+        ? Math.min(H * 0.25, 145)
+        : Math.min(H * 0.3, Math.max(154 * u, 110));
+      let h = H - top - bottom;
+      let [xmid, ymid, bw, bh] = view;
+      s = Math.max(0.0001, Math.min((W * 0.89) / bw, Math.max(50, h) / bh)) * z;
+      cx = W * 0.5 - xmid * s + dx;
+      cy = (H + top - bottom) * 0.5 - ymid * s + dy;
+    }
+    function refresh() {
+      layout();
+      base();
+      draw();
+    }
+    function decorate() {
+      c.save();
+      screen();
+      let a = small ? Math.max(0.74, u * 0.83) : u;
+      let x = W * 0.045,
+        y = small ? Math.min(H * 0.15, 95) : H - 80 * a;
+      if (small && H / W < 1.45) y = 59 * a;
+      c.save();
+      c.translate(x, y);
+      c.scale(a, a);
+      c.strokeStyle = mint;
+      c.lineWidth = 3;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      c.stroke(new Path2D("M4 -24L16 -41L28 -29L41 -44"));
+      for (let [xx, yy] of [
+        [4, -24],
+        [41, -44],
+      ]) {
+        dot(xx, yy, 5, mint);
+        dot(xx, yy, 2, "#0b1f2e");
+      }
+      const maxTitle = small ? (W * 0.79) / a : Math.min(500, (W * 0.4) / a);
+      function fitText(t, x, y, px, color, weight, limit) {
+        c.font =
+          weight + " " + px + 'px "Avenir Next","PingFang SC",sans-serif';
+        txt(
+          t,
+          x,
+          y,
+          px * Math.min(1, limit / Math.max(1, c.measureText(t).width)),
+          color,
+          weight,
+        );
+      }
+      fitText(subtitle, 60, -34, 17, mint, 650, maxTitle - 64);
+      fitText(title, -2, 18, small ? 37 : 48, white, 700, maxTitle);
+      c.restore();
+      c.save();
+      c.translate(W - 0.049 * W, small ? H * 0.1 : 68 * a);
+      c.scale(a, a);
+      txt("N", 0, -23, 14, "#c9dee4", 600, "center");
+      for (let j of [-1, 1]) {
+        c.fillStyle = j === -1 ? "#c9dee4" : "#517084";
+        c.fill(new Path2D("M0 -9L" + 9 * j + " 17L0 12Z"));
+      }
+      c.restore();
+      const m =
+        [
+          1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000,
+          50000, 100000, 200000,
+        ]
+          .filter((m) => m * s < 122 * a)
+          .at(-1) || 5;
+      let X = W * 0.954,
+        Y = small ? H - 121 : H - 118;
+      if (!small || H / W > 1.58) {
+        line(X - m * s, Y, X, Y, "#9fbcca", 1.4 * a);
+        for (let b of [X - m * s, X])
+          line(b, Y, b, Y - 6 * a, "#9fbcca", 1.4 * a);
+        txt(
+          m >= 1000 ? m / 1000 + " km" : m + " m",
+          X - (m * s) / 2,
+          Y - 16 * a,
+          13 * a,
+          "#adc8d6",
+          550,
+          "center",
+        );
+      }
+      c.restore();
+    }
+    function draw() {
+      c = out;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(ground, 0, 0);
+      world();
+      const time = progress * end,
+        merged = new Path2D(),
+        heads = [];
+      for (let { p, lens, start, finish } of group) {
+        if (time < start) continue;
+        if (time >= finish) {
+          path(p, merged);
+          continue;
+        }
+        let d = (lens.at(-1) * (time - start)) / (finish - start),
+          j = 1;
+        merged.moveTo(p[0], p[1]);
+        while (j < lens.length - 1 && lens[j] < d) {
+          merged.lineTo(p[j * 2], p[j * 2 + 1]);
+          j++;
+        }
+        let f = (d - lens[j - 1]) / (lens[j] - lens[j - 1] || 1),
+          k = j * 2;
+        let x = p[k - 2] + (p[k] - p[k - 2]) * f,
+          y = p[k - 1] + (p[k + 1] - p[k - 1]) * f;
+        merged.lineTo(x, y);
+        heads.push([x, y]);
+      }
+      let q =
+        (small ? Math.max(0.63, u * 0.78) : Math.max(0.65, u)) * z ** 0.18;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      stroke(merged, "#001d2a9e", (6.7 * q) / s);
+      c.shadowColor = "#19ffcbaf";
+      c.shadowBlur = 9 * D * q;
+      stroke(merged, "#41f4d3", (3.7 * q) / s);
+      c.shadowBlur = 0;
+      screen();
+      for (let [a, b] of heads) {
+        let x = cx + s * a,
+          y = cy + s * b;
+        dot(x, y, 9 * q, "#87ffdb32");
+        dot(x, y, 4.1 * q, "#f1fff9");
+      }
+      if (z > 1 || dx || dy) {
+        if (small)
+          grad(0, 0, 0, 164 * u, [
+            [0, "#04131fff"],
+            [0.7, "#04131fd9"],
+            [1, "#04131f00"],
+          ]);
+        else {
+          let gg = c.createRadialGradient(0, H, 110 * u, 0, H, 385 * u);
+          gg.addColorStop(0, "#051422ff");
+          gg.addColorStop(0.51, "#051422ee");
+          gg.addColorStop(1, "#05142200");
+          c.fillStyle = gg;
+          c.fillRect(0, 0, W, H);
+        }
+      }
+      decorate();
+    }
+    function button() {
+      $("go").innerHTML =
+        '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="' +
+        (playing ? "M5 4H10V20H5ZM14 4H19V20H14Z" : "M6 3L21 12L6 21Z") +
+        '"/></svg>' +
+        (playing ? "暂停" : progress >= 1 ? "点亮路线" : "继续");
+    }
+    function toggle() {
+      if (progress === 1) progress = 0;
+      playing = !playing;
+      last = performance.now();
+      button();
+      if (playing) requestAnimationFrame(tick);
+    }
+    function tick(now) {
+      if (!playing) return;
+      progress = Math.min(
+        1,
+        progress + Math.max(0, Math.min(100, now - last)) / 13000,
+      );
+      last = now;
+      draw();
+      if (progress >= 1) {
+        playing = false;
+        button();
+      } else requestAnimationFrame(tick);
+    }
+    function queue() {
+      layout();
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        refresh();
+      });
+    }
+    function zoom(m, x = W / 2, y = H / 2) {
+      let nz = Math.max(1, Math.min(12, z * m));
+      m = nz / z;
+      z = nz;
+      dx += (x - cx) * (1 - m);
+      dy += (y - cy) * (1 - m);
+      if (z === 1) dx = dy = 0;
+      queue();
+    }
+    $("go").onclick = toggle;
+    $("plus").onclick = () => zoom(1.5);
+    $("minus").onclick = () => zoom(1 / 1.5);
+    $("home").onclick = () => {
+      playing = false;
+      progress = 1;
+      size();
+      button();
+    };
+    onkeydown = (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        toggle();
+      }
+      if (e.key === "Escape") $("home").click();
+    };
+    v.onwheel = (e) => {
+      e.preventDefault();
+      zoom(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY);
+    };
+    let pointers = new Map();
+    v.onpointerdown = (e) => {
+      v.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    };
+    v.onpointermove = (e) => {
+      let a = pointers.get(e.pointerId);
+      if (!a) return;
+      let b = [e.clientX, e.clientY],
+        o = [...pointers.entries()].find(([i]) => i !== e.pointerId)?.[1];
+      pointers.set(e.pointerId, b);
+      if (o) {
+        let d = (p) => Math.hypot(p[0] - o[0], p[1] - o[1]);
+        zoom(d(b) / Math.max(1, d(a)), (o[0] + a[0]) / 2, (o[1] + a[1]) / 2);
+      } else {
+        dx += b[0] - a[0];
+        dy += b[1] - a[1];
+        queue();
+      }
+    };
+    v.onpointerup = v.onpointercancel = (e) => pointers.delete(e.pointerId);
+
+    onresize = size;
+    size();
+    button();
+  </script>
+</html>
